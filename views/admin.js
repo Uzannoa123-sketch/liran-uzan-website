@@ -10,6 +10,7 @@ const LEAD_TYPES = { contact: 'פנייה כללית', quote: 'התעניינו�
 const NAV = [
   { href: '/admin', label: 'סקירה', key: 'dash', icon: 'gauge' },
   { href: '/admin/vehicles', label: 'כלים', key: 'vehicles', icon: 'tag' },
+  { href: '/admin/appointments', label: 'פגישות', key: 'appointments', icon: 'calendar' },
   { href: '/admin/leads', label: 'פניות', key: 'leads', icon: 'inbox' },
   { href: '/admin/testimonials', label: 'המלצות', key: 'testimonials', icon: 'quote' },
   { href: '/admin/settings', label: 'הגדרות', key: 'settings', icon: 'image' },
@@ -343,6 +344,7 @@ function leadsTable(leads, { csrf, vehicles }) {
         ${l.message ? html`<p class="lead__msg">${l.message}</p>` : ''}
         <div class="lead__actions">
           <form method="post" action="/admin/leads/${l.id}/handled"><input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="handled" value="${l.handled ? '0' : '1'}"><button class="btn btn--small ${l.handled ? 'btn--outline' : 'btn--primary'}" type="submit">${l.handled ? 'סימון כפתוחה' : 'סימון כטופלה'}</button></form>
+          <a class="btn btn--small btn--outline" href="/admin/appointments/new?${new URLSearchParams({ name: l.name || '', phone: l.phone || '', ...(v ? { tractor: vehicleTitle(v) } : {}) }).toString()}">קביעת פגישה</a>
           <form method="post" action="/admin/leads/${l.id}/delete"><input type="hidden" name="_csrf" value="${csrf}"><button class="btn btn--small btn--text" type="submit" data-confirm="למחוק את הפנייה?">מחיקה</button></form>
         </div>
       </li>`;
@@ -449,4 +451,4 @@ function settingsPage({ settings, mail = {}, vehicles = [], csrf, flash, newLead
   return layout({ title: 'הגדרות', active: 'settings', body, csrf, flash, newLeads });
 }
 
-module.exports = { login, dashboard, vehiclesList, vehicleForm, leadsPage, testimonialsPage, settingsPage, LEAD_TYPES };
+module.exports = { layout, login, dashboard, vehiclesList, vehicleForm, leadsPage, testimonialsPage, settingsPage, LEAD_TYPES };

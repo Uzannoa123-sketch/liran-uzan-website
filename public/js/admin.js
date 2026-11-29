@@ -53,4 +53,31 @@
       }
     })
   );
+
+  // Copy a message to the clipboard.
+  document.addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-copy]');
+    if (!btn) return;
+    const field = document.querySelector(btn.dataset.copy);
+    if (!field) return;
+    const label = btn.textContent;
+    try {
+      await navigator.clipboard.writeText(field.value);
+      btn.textContent = 'הועתק';
+    } catch {
+      field.select();
+      btn.textContent = 'סימנו את ההודעה, העתיקו ידנית';
+    }
+    setTimeout(() => (btn.textContent = label), 2000);
+  });
+
+  // Keep the WhatsApp link in step with the message text while it is edited.
+  document.querySelectorAll('[data-wa-text]').forEach((field) => {
+    const link = document.querySelector(field.dataset.waLink);
+    if (!link) return;
+    const update = () => {
+      link.href = `https://wa.me/${field.dataset.waPhone}?text=${encodeURIComponent(field.value)}`;
+    };
+    field.addEventListener('input', update);
+  });
 })();

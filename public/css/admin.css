@@ -111,3 +111,58 @@ body.admin { background: #f5f6f5; }
 .covers-form { display: grid; gap: 0.9rem; }
 .cover-row { display: grid; grid-template-columns: 96px 1fr; gap: 1rem; align-items: end; }
 .cover-row .field select { min-height: 48px; padding: 0.5rem 0.75rem; border: 1.5px solid #8a8f94; border-radius: var(--radius); background: var(--white); width: 100%; }
+
+/* ---------- Appointments ---------- */
+.weekbar { display: grid; grid-template-columns: auto 1fr auto; gap: 0.75rem 1rem; align-items: center; margin-bottom: 0.75rem; }
+.weekbar__nav { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+.weekbar__title { font-size: 1.25rem; text-align: center; }
+.weekbar__stats { margin: 0; text-align: end; }
+@media (max-width: 720px) { .weekbar { grid-template-columns: 1fr; } .weekbar__title, .weekbar__stats { text-align: start; } }
+
+.cal { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.5rem; margin-bottom: 1.5rem; align-items: start; }
+@media (max-width: 1000px) { .cal { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .cal { grid-template-columns: 1fr; } }
+.cal-day { background: var(--white); border: 1px solid #dcdedf; border-radius: 6px; min-width: 0; }
+.cal-day.is-today { border-color: var(--orange); box-shadow: inset 0 4px 0 var(--orange); }
+.cal-day.is-past .cal-day__head { color: var(--steel); }
+.cal-day__head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; padding: 0.75rem 0.85rem 0.5rem; border-bottom: 1px solid #ecedec; font-variant-numeric: tabular-nums; }
+.cal-day__body { display: grid; gap: 0.4rem; padding: 0.5rem; }
+
+.appt { display: grid; gap: 0.1rem; padding: 0.55rem 0.7rem; background: #fafaf9; border: 1px solid #dcdedf; border-inline-start: 4px solid var(--orange); border-radius: 4px; text-decoration: none; color: inherit; min-width: 0; }
+.appt:hover { border-color: var(--black); background: var(--white); }
+.appt--confirmed { border-inline-start-color: #1f7a45; }
+.appt--done { border-inline-start-color: var(--steel-light); opacity: 0.8; }
+.appt--cancelled { border-inline-start-color: var(--danger); opacity: 0.65; }
+.appt--cancelled .appt__name { text-decoration: line-through; }
+.appt__time { font-weight: 700; font-variant-numeric: tabular-nums; }
+.appt__name { font-weight: 600; overflow-wrap: anywhere; }
+.appt__sub { font-size: 0.875rem; color: var(--steel); overflow-wrap: anywhere; }
+.appt__tags { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-top: 0.25rem; }
+.cal-add { display: grid; place-items: center; min-height: 40px; border: 1.5px dashed #c9cccd; border-radius: 4px; color: var(--steel); text-decoration: none; font-size: 0.9375rem; }
+.cal-add:hover { border-color: var(--black); color: var(--black); }
+
+.tag { display: inline-block; padding: 0.05rem 0.55rem; border-radius: 99px; font-size: 0.8125rem; font-weight: 600; background: #eceeed; color: var(--iron); white-space: nowrap; }
+.tag--pending { background: #fdebd6; color: #7a3d05; }
+.tag--confirmed { background: #dcf1e4; color: #145c2c; }
+.tag--cancelled { background: #fbeaea; color: var(--danger); }
+.tag--done { background: #eceeed; color: var(--iron); }
+.tag--sent { background: #e8f0fb; color: #1a4a8a; }
+.tag--kind { background: var(--black); color: var(--white); }
+
+.qlist { list-style: none; display: grid; gap: 0; }
+.qrow { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; padding: 0.75rem 0; border-top: 1px solid #ecedec; }
+.qrow__who { display: grid; flex: 1 1 220px; min-width: 0; }
+.qrow__actions { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+.qrow__actions .btn svg, .form-actions .btn svg { margin-inline-end: 0.35rem; vertical-align: -3px; }
+.panel h2 .pill { vertical-align: middle; margin-inline-start: 0.4rem; }
+
+.tpl summary { cursor: pointer; list-style: none; }
+.tpl summary::-webkit-details-marker { display: none; }
+.tpl summary h2 { display: inline; margin: 0; }
+.tpl summary::after { content: '‹'; margin-inline-start: 0.6rem; display: inline-block; transform: rotate(-90deg); color: var(--steel); }
+.tpl[open] summary::after { transform: rotate(90deg); }
+.tpl-form { display: grid; gap: 1rem; margin-top: 1rem; }
+.tpl-form textarea, #msg-text { width: 100%; line-height: 1.55; }
+.tpl code { background: #f1f2f1; padding: 0 0.3rem; border-radius: 3px; font-size: 0.875rem; }
+.status-form { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.ltr-input { text-align: end; }
