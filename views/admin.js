@@ -344,7 +344,7 @@ function leadsTable(leads, { csrf, vehicles }) {
         ${l.message ? html`<p class="lead__msg">${l.message}</p>` : ''}
         <div class="lead__actions">
           <form method="post" action="/admin/leads/${l.id}/handled"><input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="handled" value="${l.handled ? '0' : '1'}"><button class="btn btn--small ${l.handled ? 'btn--outline' : 'btn--primary'}" type="submit">${l.handled ? 'סימון כפתוחה' : 'סימון כטופלה'}</button></form>
-          <a class="btn btn--small btn--outline" href="/admin/appointments/new?${new URLSearchParams({ name: l.name || '', phone: l.phone || '', ...(v ? { tractor: vehicleTitle(v) } : {}) }).toString()}">קביעת פגישה</a>
+          <a class="btn btn--small btn--outline" href="/admin/appointments?${new URLSearchParams({ new: '1', name: l.name || '', phone: l.phone || '', ...(v ? { tractor: vehicleTitle(v) } : {}) }).toString()}">קביעת פגישה</a>
           <form method="post" action="/admin/leads/${l.id}/delete"><input type="hidden" name="_csrf" value="${csrf}"><button class="btn btn--small btn--text" type="submit" data-confirm="למחוק את הפנייה?">מחיקה</button></form>
         </div>
       </li>`;
