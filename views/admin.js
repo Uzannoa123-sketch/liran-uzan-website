@@ -133,7 +133,10 @@ function vehiclesList({ vehicles, filter, sync, csrf, flash, newLeads }) {
   const body = html`
   <div class="admin-head">
     <h1>כלים <span class="muted">(${vehicles.length})</span></h1>
-    <a class="btn btn--primary" href="/admin/vehicles/new">+ הוספת כלי</a>
+    <div class="admin-head__actions">
+      <a class="btn btn--outline" href="/admin/vehicles/export.csv${filter ? `?status=${filter}` : ''}" download>${icon('download', { size: 18 })}ייצוא לאקסל</a>
+      <a class="btn btn--primary" href="/admin/vehicles/new">+ הוספת כלי</a>
+    </div>
   </div>
   ${syncPanel(sync, csrf)}
   <nav class="tabs" aria-label="סינון לפי מצב">
