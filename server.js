@@ -12,8 +12,6 @@ const pages = require('./views/pages');
 const sync = require('./lib/sync');
 const mailer = require('./lib/mailer');
 const admin = require('./views/admin');
-const adminAppts = require('./views/admin-appointments');
-const appts = require('./lib/appointments');
 
 const app = express();
 app.disable('x-powered-by');
@@ -242,7 +240,7 @@ app.get('/sitemap.xml', (req, res) => {
 const adminRouter = express.Router();
 const openLeads = () => store.leads().filter((l) => !l.handled).length;
 const flashFrom = (req) =>
-  ({ saved: 'השינויים נשמרו', created: 'הכלי נוסף', deleted: 'נמחק', status: 'המצב עודכן', uploaded: 'התמונה הועלתה', mail: 'מייל הבדיקה נשלח. בדקו את תיבת הדואר (וגם את תיקיית הספאם).', sync: 'הסנכרון עם משין התחיל. רעננו את העמוד בעוד דקה כדי לראות את התוצאה.', apptSaved: 'הפגישה נשמרה', apptCreated: 'הפגישה נוספה', apptDeleted: 'הפגישה נמחקה', apptStatus: 'מצב הפגישה עודכן', apptSent: 'סומן כנשלח', tplSaved: 'נוסחי ההודעות נשמרו' })[req.query.ok];
+  ({ saved: 'השינויים נשמרו', created: 'הכלי נוסף', deleted: 'נמחק', status: 'המצב עודכן', uploaded: 'התמונה הועלתה', mail: 'מייל הבדיקה נשלח. בדקו את תיבת הדואר (וגם את תיקיית הספאם).', sync: 'הסנכרון עם משין התחיל. רעננו את העמוד בעוד דקה כדי לראות את התוצאה.' })[req.query.ok];
 
 adminRouter.get('/login', (req, res) => {
   if (auth.isAuthed(req)) return res.redirect('/admin');
@@ -436,87 +434,6 @@ adminRouter.post('/leads/:id/handled', auth.checkCsrf, (req, res) => {
 adminRouter.post('/leads/:id/delete', auth.checkCsrf, (req, res) => {
   store.deleteLead(req.params.id);
   res.redirect(303, '/admin/leads?ok=deleted');
-});
-
-
-// ---- appointments (one page; the browser talks to the JSON routes below)
-
-adminRouter.get('/appointments', (req, res) => {
-  send(res, adminAppts.appointmentsPage({ cfg: appts.config(), data: appts.payload(store.appointments(), store.settings()), csrf: res.locals.csrf, flash: flashFrom(req), newLeads: openLeads() }));
-});
-
-const apptReply = (res, extra = {}) => res.json({ ok: true, data: appts.payload(store.appointments(), store.settings()), ...extra });
-
-// Rejects a second live meeting at the same date and time.
-function clashes(data, exceptId) {
-  return store.appointments().some((x) => x.id !== exceptId && appts.isLive(x) && x.date === data.date && x.time === data.time);
-}
-
-// Create (no id) or update a meeting.
-adminRouter.post('/api/appointments', auth.checkCsrf, (req, res) => {
-  const id = typeof req.body.id === 'string' ? req.body.id : '';
-  const existing = id ? store.getAppointment(id) : null;
-  if (id && !existing) return res.status(404).json({ errors: { _form: 'הפגישה לא נמצאה. רעננו את העמוד.' } });
-  const { data, errors } = appts.fromBody(req.body, existing || {});
-  const moved = Boolean(existing) && (data.date !== existing.date || data.time !== existing.time);
-  if (!Object.keys(errors).length && (!existing || moved) && clashes(data, existing && existing.id)) errors.time = 'כבר יש פגישה בשעה הזו. בחרו שעה אחרת.';
-  if (Object.keys(errors).length) return res.status(400).json({ errors });
-  let saved;
-  if (existing) {
-    const patch = { ...data, id: existing.id };
-    // A moved meeting needs a new confirmation and a new reminder.
-    if (moved && appts.isLive(existing)) {
-      Object.assign(patch, { confirmSentAt: null, reminderSentAt: null, moved: Boolean(existing.confirmSentAt) || Boolean(existing.moved), status: 'pending' });
-    }
-    saved = store.saveAppointment(patch);
-  } else {
-    saved = store.saveAppointment({ ...data, status: 'pending' });
-  }
-  apptReply(res, { id: saved.id });
-});
-
-adminRouter.post('/api/appointments/templates', auth.checkCsrf, (req, res) => {
-  const t = {};
-  if (!req.body.reset) {
-    const given = req.body.templates && typeof req.body.templates === 'object' ? req.body.templates : {};
-    for (const k of Object.keys(appts.KINDS)) {
-      const text = String(given[k] || '').replace(/\r\n/g, '\n').trim().slice(0, 2000);
-      if (text && text !== appts.DEFAULT_TEMPLATES[k]) t[k] = text;
-    }
-  }
-  store.saveSettings({ apptTemplates: t });
-  apptReply(res);
-});
-
-adminRouter.post('/api/appointments/:id/status', auth.checkCsrf, (req, res) => {
-  const a = store.getAppointment(req.params.id);
-  if (!a) return res.status(404).json({ errors: { _form: 'הפגישה לא נמצאה. רעננו את העמוד.' } });
-  if (!appts.STATUSES[req.body.status]) return res.status(400).json({ errors: { _form: 'מצב לא מוכר.' } });
-  store.saveAppointment({ id: a.id, status: req.body.status });
-  apptReply(res);
-});
-
-// Mark a message as sent (or undo that, or clear all marks).
-adminRouter.post('/api/appointments/:id/sent', auth.checkCsrf, (req, res) => {
-  const a = store.getAppointment(req.params.id);
-  if (!a) return res.status(404).json({ errors: { _form: 'הפגישה לא נמצאה. רעננו את העמוד.' } });
-  const { kind, undo } = req.body;
-  const now = new Date().toISOString();
-  const patch = { id: a.id };
-  if (kind === 'reset') Object.assign(patch, { confirmSentAt: null, reminderSentAt: null });
-  else if (undo && (kind === 'confirm' || kind === 'change')) Object.assign(patch, { confirmSentAt: null, moved: kind === 'change' });
-  else if (undo && kind === 'reminder') patch.reminderSentAt = null;
-  else if (kind === 'confirm' || kind === 'change') Object.assign(patch, { confirmSentAt: now, moved: false, lastMessage: { kind, at: now } });
-  else if (kind === 'reminder') Object.assign(patch, { reminderSentAt: now, lastMessage: { kind, at: now } });
-  else if (kind === 'cancel') patch.lastMessage = { kind, at: now };
-  else return res.status(400).json({ errors: { _form: 'סוג הודעה לא מוכר.' } });
-  store.saveAppointment(patch);
-  apptReply(res);
-});
-
-adminRouter.post('/api/appointments/:id/delete', auth.checkCsrf, (req, res) => {
-  store.deleteAppointment(req.params.id);
-  apptReply(res);
 });
 
 adminRouter.get('/testimonials', (req, res) =>
