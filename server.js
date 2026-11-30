@@ -280,6 +280,46 @@ adminRouter.get('/', (req, res) =>
   send(res, admin.dashboard({ vehicles: store.vehicles(), leads: store.leads(), csrf: res.locals.csrf, flash: flashFrom(req) }))
 );
 
+// Spreadsheet of the inventory. CSV with a UTF-8 BOM so Excel shows Hebrew
+// correctly; ?status=... exports just that tab, like the list.
+adminRouter.get('/vehicles/export.csv', (req, res) => {
+  const filter = statuses[req.query.status] ? req.query.status : '';
+  const list = store.vehicles().filter((v) => !filter || v.status === filter);
+  const base = business.siteUrl || `${req.protocol}://${req.get('host')}`;
+  const cell = (v) => {
+    const t = v === undefined || v === null ? '' : String(v);
+    // Quote every cell; neutralise values Excel would run as formulas.
+    return `"${(/^[=+\-@]/.test(t) ? `'${t}` : t).replace(/"/g, '""')}"`;
+  };
+  const extra = (v) => (v.extraSpecs || []).map((s) => `${s.label}: ${s.value}`).join('; ');
+  const cols = [
+    ['כלי', (v) => v.title || [v.make, v.model, v.year].filter(Boolean).join(' ')],
+    ['קטגוריה', (v) => (categoryBySlug[v.category] || {}).name || ''],
+    ['סוג', (v) => subtypeName(v.category, v.subtype)],
+    ['יצרן', (v) => v.make],
+    ['יצרן בעברית', (v) => v.makeHe],
+    ['דגם', (v) => v.model],
+    ['שנה', (v) => v.year],
+    ['שעות עבודה', (v) => v.hours],
+    ['מחיר', (v) => v.price],
+    ['מצב', (v) => statuses[v.status] || v.status],
+    ['כוח סוס', (v) => (v.specs || {}).horsepower],
+    ['הנעה', (v) => (v.specs || {}).drive],
+    ['נתונים נוספים', extra],
+    ['תיאור', (v) => v.description],
+    ['מספר תמונות', (v) => (v.images || []).length],
+    ['קישור באתר', (v) => (v.status === 'hidden' ? '' : `${base}/catalog/${encodeURIComponent(v.slug)}`)],
+    ['תמונה ראשית', (v) => (v.images && v.images[0] ? base + v.images[0].lg : '')],
+    ['מודעה במשין', (v) => (v.source && v.source.adid ? `https://www.machine.co.il/adpage?adid=${v.source.adid}` : '')],
+    ['נוסף בתאריך', (v) => (v.createdAt ? v.createdAt.slice(0, 10) : '')],
+  ];
+  const rows = [cols.map(([h]) => cell(h)).join(',')].concat(list.map((v) => cols.map(([, f]) => cell(f(v))).join(',')));
+  const date = new Date().toISOString().slice(0, 10);
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="lirantrac-vehicles-${date}.csv"`);
+  res.send('\ufeff' + rows.join('\r\n') + '\r\n');
+});
+
 adminRouter.get('/vehicles', (req, res) =>
   send(
     res,

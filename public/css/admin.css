@@ -111,3 +111,5 @@ body.admin { background: #f5f6f5; }
 .covers-form { display: grid; gap: 0.9rem; }
 .cover-row { display: grid; grid-template-columns: 96px 1fr; gap: 1rem; align-items: end; }
 .cover-row .field select { min-height: 48px; padding: 0.5rem 0.75rem; border: 1.5px solid #8a8f94; border-radius: var(--radius); background: var(--white); width: 100%; }
+
+.admin-head__actions { display: flex; gap: 0.6rem; flex-wrap: wrap; }
