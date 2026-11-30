@@ -82,7 +82,7 @@ function footer() {
         <ul class="footer-contact">
           <li><a href="tel:${business.phoneTel}">${icon('phone', { size: 18 })}<span dir="ltr">${business.phoneDisplay}</span></a></li>
           <li><a href="${whatsappLink()}" target="_blank" rel="noopener">${icon('whatsapp', { size: 18 })}WhatsApp</a></li>
-          <li><span>${icon('pin', { size: 18 })}${business.location}</span></li>
+          <li><a href="${business.waze}" target="_blank" rel="noopener">${icon('pin', { size: 18 })}${business.location} · Waze</a></li>
         </ul>
       </div>
     </div>
@@ -133,6 +133,8 @@ function siteJsonLd() {
         addressRegion: 'השרון',
         addressCountry: 'IL',
       },
+      geo: { '@type': 'GeoCoordinates', latitude: business.geo.lat, longitude: business.geo.lng },
+      hasMap: business.waze,
       areaServed: 'IL',
     },
   ];

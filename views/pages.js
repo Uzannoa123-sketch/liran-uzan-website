@@ -24,7 +24,7 @@ function home({ vehicles, testimonials, settings, counts }) {
       ? html`<img class="hero__bg" src="${hero.lg}" srcset="${hero.sm} 720w, ${hero.lg} ${hero.w || 1800}w" sizes="100vw" alt="" fetchpriority="high">`
       : html`<img class="hero__emblem" src="/img/logo-emblem.webp" width="660" height="397" alt="" fetchpriority="high">`}
     <div class="wrap hero__inner">
-      <p class="hero__place">${icon('pin', { size: 18 })}${business.location}</p>
+      <p class="hero__place"><a href="${business.waze}" target="_blank" rel="noopener">${icon('pin', { size: 18 })}${business.location}<span class="sr-only"> – ניווט ב-Waze</span></a></p>
       <h1 class="hero__title">
         <span class="hero__line">טרקטורים ומעמיסים</span>
         <span class="hero__line hero__line--accent">קנייה, מכירה וטרייד אין</span>
@@ -141,6 +141,7 @@ function contactBand() {
           <li><a href="tel:${business.phoneTel}">${icon('phone')}<span dir="ltr">${business.phoneDisplay}</span></a></li>
           <li><a href="${whatsappLink()}" target="_blank" rel="noopener">${icon('whatsapp')}WhatsApp</a></li>
           <li><span>${icon('pin')}${business.location}</span></li>
+          <li><a class="btn btn--waze btn--small" href="${business.waze}" target="_blank" rel="noopener">${icon('pin', { size: 18 })}נסיעה עם Waze</a></li>
         </ul>
       </div>
       <div class="contact-band__form">${leadForm({ idPrefix: 'band', submitLabel: 'שליחת פרטים' })}</div>
@@ -555,7 +556,7 @@ function testimonialsPage({ testimonials }) {
 // ------------------------------------------------------------------ contact
 
 function contact() {
-  const mapSrc = `https://maps.google.com/maps?q=${encodeURIComponent(business.mapQuery)}&hl=he&z=13&output=embed`;
+  const mapSrc = `https://maps.google.com/maps?q=${business.geo.lat},${business.geo.lng}&hl=he&z=15&output=embed`;
   const body = html`
   ${pageHead({ title: 'צור קשר', intro: 'הדרך הכי מהירה היא טלפון או WhatsApp. אפשר גם להשאיר פרטים ולירן יחזור אליכם.', crumbs: [{ label: 'צור קשר' }] })}
   <section class="section">
@@ -575,7 +576,7 @@ function contact() {
           ${icon('pin', { size: 26 })}
           <span class="contact-card__label">כתובת</span>
           <span class="contact-card__value">${business.location}</span>
-          <a class="link-arrow" href="https://waze.com/ul?q=${encodeURIComponent(business.mapQuery)}" target="_blank" rel="noopener">ניווט ב-Waze ${icon('arrowEnd', { size: 16 })}</a>
+          <a class="btn btn--waze btn--small contact-card__nav" href="${business.waze}" target="_blank" rel="noopener">${icon('pin', { size: 18 })}נסיעה עם Waze</a>
         </div>
       </div>
       <div class="contact__form">${leadForm({ heading: 'השארת פרטים', idPrefix: 'contact' })}</div>
