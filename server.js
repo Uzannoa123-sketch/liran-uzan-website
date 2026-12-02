@@ -156,6 +156,14 @@ app.get('/catalog', (req, res, next) => {
   const options = {
     makes: uniqSorted(inCat.map((v) => v.make)),
     models: filters.make ? uniqSorted(inCat.filter((v) => norm(v.make) === norm(filters.make)).map((v) => v.model)) : [],
+    // Lists the filter panel needs to update itself without a reload:
+    // the makes in each category ('' = all) and each make's models.
+    makesByCategory: Object.fromEntries(
+      [['', scope], ...categories.map((c) => [c.slug, scope.filter((v) => v.category === c.slug)])].map(([k, list]) => [k, uniqSorted(list.map((v) => v.make))])
+    ),
+    modelsByMake: Object.fromEntries(
+      uniqSorted(scope.map((v) => v.make)).map((m) => [m, uniqSorted(scope.filter((v) => norm(v.make) === norm(m)).map((v) => v.model))])
+    ),
     years: uniqSorted(scope.map((v) => v.year)).sort((a, b) => b - a),
   };
   const results = applyFilters(all, filters);

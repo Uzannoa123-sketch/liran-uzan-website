@@ -24,23 +24,76 @@
   }
 
   // ---------------------------------------------------------------- catalog filters
+  // Desktop: the filters sit open beside the results and apply on change.
+  // Phone: they live in a closed panel; people pick several filters, press
+  // "הצגת תוצאות", and the page lands on the results with the panel closed.
   const filters = $('[data-filters]');
+  const wide = window.matchMedia('(min-width: 961px)');
   if (filters) {
-    const wide = window.matchMedia('(min-width: 961px)');
-    if (wide.matches) filters.open = true;
     const form = $('[data-filter-form]', filters);
     const make = $('#f-make', form);
     const model = $('#f-model', form);
-    // Selects apply immediately; a new manufacturer resets the model.
+    filters.open = wide.matches;
+    wide.addEventListener('change', (e) => (filters.open = e.matches));
+    form.addEventListener('submit', () => {
+      if (!wide.matches) form.action = '/catalog#results';
+    });
+
+    // The make and model lists follow the chosen category and make right away.
+    const parse = (el, key) => {
+      try {
+        return JSON.parse((el && el.dataset[key]) || '{}');
+      } catch (err) {
+        return {};
+      }
+    };
+    const byMake = parse(model, 'models');
+    const byCategory = parse(make, 'makes');
+    const category = $('#f-category', form);
+    const fill = (select, firstLabel, values, keep) => {
+      select.replaceChildren();
+      const first = document.createElement('option');
+      first.value = '';
+      first.textContent = firstLabel;
+      select.appendChild(first);
+      values.forEach((v) => {
+        const o = document.createElement('option');
+        o.textContent = v;
+        if (v === keep) o.selected = true;
+        select.appendChild(o);
+      });
+    };
+    const refreshModels = () => {
+      const models = make.value ? byMake[make.value] || [] : [];
+      fill(model, make.value ? 'כל הדגמים' : 'בחרו יצרן קודם', models, model.value);
+      model.disabled = !models.length;
+    };
+    if (make && model) make.addEventListener('change', refreshModels);
+    if (category && make && byCategory['']) {
+      category.addEventListener('change', () => {
+        const makes = byCategory[category.value] || [];
+        fill(make, 'כל היצרנים', makes, makes.includes(make.value) ? make.value : '');
+        refreshModels();
+      });
+    }
+
     $$('select', form).forEach((sel) =>
       sel.addEventListener('change', () => {
-        if (sel === make && model) model.value = '';
-        form.requestSubmit();
+        if (wide.matches) form.requestSubmit();
       })
     );
-    $$('input[type="checkbox"]', form).forEach((cb) => cb.addEventListener('change', () => form.requestSubmit()));
+    $$('input[type="checkbox"]', form).forEach((cb) =>
+      cb.addEventListener('change', () => {
+        if (wide.matches) form.requestSubmit();
+      })
+    );
   }
-  $$('[data-autosubmit]').forEach((sel) => sel.addEventListener('change', () => sel.form.requestSubmit()));
+  $$('[data-autosubmit]').forEach((sel) =>
+    sel.addEventListener('change', () => {
+      if (filters && !wide.matches) sel.form.action = '/catalog#results';
+      sel.form.requestSubmit();
+    })
+  );
 
   // ---------------------------------------------------------------- lead forms
   const PHONE_MSG = 'מספר הטלפון צריך לכלול 9–10 ספרות, למשל 050-1234567.';
