@@ -200,7 +200,7 @@ function categoriesPage({ counts, covers }) {
       </ul>
     </div>
   </section>`;
-  return page({ title: 'קטגוריות: טרקטורים, מעמיסים וציוד מכני', active: 'categories', body, canonical: '/categories', description: `טרקטורים חקלאיים, מיני מעמיסים, בובקטים, שופלים, מלגזות, נגררים, טרקטורונים וציוד מכני כבד למכירה אצל לירן אוזן, מושב עולש. ${business.phoneDisplay}` });
+  return page({ title: 'קטגוריות: טרקטורים, מעמיסים וציוד מכני', active: 'categories', body, canonical: '/categories', description: `טרקטורים חקלאיים, מיני מעמיסים, בובקטים, שופלים, מלגזות, נגררים, קראוונים, טרקטורונים וציוד מכני כבד למכירה אצל לירן אוזן, מושב עולש. ${business.phoneDisplay}` });
 }
 
 // ------------------------------------------------------------------ catalog
