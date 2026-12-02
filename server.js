@@ -24,21 +24,26 @@ app.use((req, res, next) => {
   next();
 });
 
-// Once the site has its own domain (SITE_URL), permanently redirect the old
-// Render address there, so visitors and Google end up on one address.
+// One public address: the temporary Render address and the www variant get a
+// permanent (301) redirect to the canonical domain, so Google moves them over
+// and drops them. Any other host (a preview, a raw IP...) is served but told
+// not to be indexed. Local development (localhost) is left alone.
 const canonicalOrigin = (() => {
   try {
-    return business.siteUrl ? new URL(business.siteUrl).origin : '';
+    return new URL(business.siteUrl).origin;
   } catch {
     return '';
   }
 })();
+const canonicalHost = canonicalOrigin ? new URL(canonicalOrigin).hostname : '';
 app.use((req, res, next) => {
   if (!canonicalOrigin || req.path === '/healthz') return next();
   const host = (req.hostname || '').toLowerCase();
-  const canonicalHost = new URL(canonicalOrigin).hostname;
+  if (host === canonicalHost) return next();
   const isAlias = host.endsWith('.onrender.com') || host === `www.${canonicalHost}` || `www.${host}` === canonicalHost;
-  if (isAlias && host !== canonicalHost) return res.redirect(301, canonicalOrigin + req.originalUrl);
+  if (isAlias) return res.redirect(301, canonicalOrigin + req.originalUrl);
+  const isLocal = host === 'localhost' || host === '127.0.0.1' || host === '::1';
+  if (!isLocal) res.setHeader('X-Robots-Tag', 'noindex, nofollow');
   next();
 });
 
