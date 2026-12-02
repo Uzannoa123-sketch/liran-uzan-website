@@ -217,6 +217,21 @@ function catalog({ results, filters, options, total }) {
   const sel = (a, b) => (String(a) === String(b) ? raw('selected') : '');
   const activeCount = ['category', 'subtype', 'make', 'model', 'yearFrom', 'yearTo', 'q'].filter((k) => filters[k]).length + (filters.sold ? 1 : 0);
   const title = cat ? (filters.subtype ? subtypeName(cat.slug, filters.subtype) : cat.name) : 'מלאי כלים';
+  // Plain-words summary of the active filters, shown above the results.
+  const activeParts = [
+    cat && (filters.subtype ? `${cat.name}: ${subtypeName(cat.slug, filters.subtype)}` : cat.name),
+    filters.make,
+    filters.model,
+    filters.yearFrom || filters.yearTo ? `שנים ${filters.yearFrom || '…'}–${filters.yearTo || '…'}` : '',
+    filters.q && `"${filters.q}"`,
+    filters.sold && 'כולל כלים שנמכרו',
+  ].filter(Boolean);
+  const activeSummary = activeParts.length
+    ? html`<div class="results__active" role="status">
+        <span><strong>מסונן לפי:</strong> ${activeParts.join(' · ')}</span>
+        <a class="btn btn--text btn--small" href="/catalog">ניקוי הסינון</a>
+      </div>`
+    : '';
   const chipHref = (st) => `/catalog?category=${cat.slug}${st ? `&subtype=${st}` : ''}`;
   const chips = cat && cat.subtypes
     ? html`<nav class="chips" aria-label="סוג הכלי">
@@ -235,7 +250,7 @@ function catalog({ results, filters, options, total }) {
   })}
   <section class="section section--tight">
     <div class="wrap catalog">
-      <details class="filters" ${activeCount ? raw('open') : ''} data-filters>
+      <details class="filters" data-filters>
         <summary class="filters__toggle">${icon('sliders', { size: 18 })}סינון וחיפוש${activeCount ? html` <span class="pill">${activeCount}</span>` : ''}</summary>
         <form class="filters__form" method="get" action="/catalog" data-filter-form>
           ${filters.subtype ? html`<input type="hidden" name="subtype" value="${filters.subtype}">` : ''}
@@ -252,14 +267,14 @@ function catalog({ results, filters, options, total }) {
           </div>
           <div class="field">
             <label for="f-make">יצרן</label>
-            <select id="f-make" name="make">
+            <select id="f-make" name="make" data-makes="${JSON.stringify(options.makesByCategory || {})}">
               <option value="">כל היצרנים</option>
               ${options.makes.map((m) => html`<option ${sel(filters.make, m)}>${m}</option>`)}
             </select>
           </div>
           <div class="field">
             <label for="f-model">דגם</label>
-            <select id="f-model" name="model" ${options.models.length ? '' : raw('disabled')}>
+            <select id="f-model" name="model" ${options.models.length ? '' : raw('disabled')} data-models="${JSON.stringify(options.modelsByMake || {})}">
               <option value="">${filters.make ? 'כל הדגמים' : 'בחרו יצרן קודם'}</option>
               ${options.models.map((m) => html`<option ${sel(filters.model, m)}>${m}</option>`)}
             </select>
@@ -285,8 +300,9 @@ function catalog({ results, filters, options, total }) {
         </form>
       </details>
 
-      <div class="results">
+      <div class="results" id="results">
         ${chips}
+        ${activeSummary}
         <div class="results__bar">
           <form method="get" action="/catalog" class="sort" data-sort-form>
             ${Object.entries(filters)
