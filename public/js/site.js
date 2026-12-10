@@ -255,4 +255,20 @@
       });
     }
   }
+
+  // ---------------------------------------------------------------- contact clicks (for the admin statistics)
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest && e.target.closest('a[href]');
+    if (!a) return;
+    const href = a.getAttribute('href') || '';
+    const kind = href.startsWith('tel:') ? 'call' : /wa\.me|whatsapp\.com/.test(href) ? 'whatsapp' : /waze\.com/.test(href) ? 'waze' : '';
+    if (!kind) return;
+    try {
+      const url = `/api/track?kind=${kind}`;
+      if (navigator.sendBeacon) navigator.sendBeacon(url);
+      else fetch(url, { method: 'POST', keepalive: true });
+    } catch (err) {
+      /* statistics must never block the click */
+    }
+  }, { capture: true });
 })();
