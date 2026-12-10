@@ -11,6 +11,7 @@ const NAV = [
   { href: '/admin', label: 'סקירה', key: 'dash', icon: 'gauge' },
   { href: '/admin/vehicles', label: 'כלים', key: 'vehicles', icon: 'tag' },
   { href: '/admin/leads', label: 'פניות', key: 'leads', icon: 'inbox' },
+  { href: '/admin/stats', label: 'סטטיסטיקה', key: 'stats', icon: 'chart' },
   { href: '/admin/testimonials', label: 'המלצות', key: 'testimonials', icon: 'quote' },
   { href: '/admin/settings', label: 'הגדרות', key: 'settings', icon: 'image' },
 ];
@@ -452,4 +453,113 @@ function settingsPage({ settings, mail = {}, vehicles = [], csrf, flash, newLead
   return layout({ title: 'הגדרות', active: 'settings', body, csrf, flash, newLeads });
 }
 
-module.exports = { login, dashboard, vehiclesList, vehicleForm, leadsPage, testimonialsPage, settingsPage, LEAD_TYPES };
+
+const PAGE_NAMES = {
+  '/': 'דף הבית',
+  '/catalog': 'כל הכלים',
+  '/categories': 'קטגוריות',
+  '/about': 'אודות',
+  '/trade': 'טרייד אין',
+  '/testimonials': 'המלצות',
+  '/contact': 'צור קשר',
+  '/thanks': 'תודה (אחרי שליחת פנייה)',
+};
+const SOURCES = {
+  google: 'גוגל',
+  facebook: 'פייסבוק',
+  instagram: 'אינסטגרם',
+  machine: 'משין',
+  yad2: 'יד2',
+  search: 'מנועי חיפוש אחרים',
+  whatsapp: 'קישור מוואטסאפ',
+  direct: 'ישירות (הקלידו את הכתובת או משמור)',
+  other: 'אתרים אחרים',
+};
+
+function statsPage({ stats, vehicles, csrf, newLeads }) {
+  const { total, series, days, firstDay } = stats;
+  const byId = Object.fromEntries(vehicles.map((v) => [v.id, v]));
+  const fmtNum = (n) => Number(n || 0).toLocaleString('he-IL');
+  const top = (obj, n = 10) => Object.entries(obj).sort((a, b) => b[1] - a[1]).slice(0, n);
+  const clicks = total.clicks;
+  const contacts = (clicks.call || 0) + (clicks.whatsapp || 0) + (clicks.waze || 0) + total.leads;
+  const max = Math.max(1, ...series.map((d) => d.visitors));
+  const dayLabel = new Intl.DateTimeFormat('he-IL', { day: 'numeric', month: 'numeric', timeZone: 'UTC' });
+  const weekday = new Intl.DateTimeFormat('he-IL', { weekday: 'short', timeZone: 'UTC' });
+  const asDate = (k) => new Date(`${k}T12:00:00Z`);
+  const every = days <= 7 ? 1 : days <= 30 ? 5 : days <= 90 ? 15 : 60;
+
+  const pageName = (p) => {
+    if (PAGE_NAMES[p]) return PAGE_NAMES[p];
+    if (p.startsWith('/catalog/')) return `כלי: ${decodeURIComponent(p.slice(9))}`;
+    return p;
+  };
+
+  const rows = (list, label) =>
+    list.length
+      ? html`<ol class="rank">${list.map(([k, v]) => {
+          const pct = Math.round((v / list[0][1]) * 100);
+          return html`<li><span class="rank__label">${label(k)}</span><span class="rank__num">${fmtNum(v)}</span><span class="rank__bar" style="--w:${pct}%"></span></li>`;
+        })}</ol>`
+      : html`<p class="muted">עדיין אין נתונים.</p>`;
+
+  const devTotal = (total.devices.mobile || 0) + (total.devices.desktop || 0);
+  const mobilePct = devTotal ? Math.round(((total.devices.mobile || 0) / devTotal) * 100) : 0;
+
+  const body = html`
+  <div class="admin-head">
+    <h1>סטטיסטיקה</h1>
+    <nav class="seg" aria-label="טווח זמן">
+      ${[[7, '7 ימים'], [30, '30 ימים'], [90, '3 חודשים'], [365, 'שנה']].map(
+        ([n, l]) => html`<a href="/admin/stats?days=${n}" ${days === n ? raw('aria-current="true"') : ''}>${l}</a>`
+      )}
+    </nav>
+  </div>
+  ${firstDay ? '' : html`<p class="panel muted">הספירה התחילה עכשיו. הנתונים יופיעו כאן ככל שגולשים ייכנסו לאתר.</p>`}
+  <div class="stats stats--4">
+    <div class="stat"><span class="stat__num">${fmtNum(total.visitors)}</span><span>מבקרים</span></div>
+    <div class="stat"><span class="stat__num">${fmtNum(total.views)}</span><span>צפיות בעמודים</span></div>
+    <div class="stat"><span class="stat__num">${fmtNum(contacts)}</span><span>פניות ולחיצות ליצירת קשר</span></div>
+    <div class="stat"><span class="stat__num">${mobilePct}%</span><span>גלשו מהטלפון</span></div>
+  </div>
+
+  <section class="panel" aria-labelledby="chart-title">
+    <h2 id="chart-title">מבקרים לפי יום</h2>
+    <div class="vchart" style="--n:${series.length}" role="img" aria-label="גרף מבקרים יומי">
+      ${series.map((d, i) => html`<div class="vchart__col" style="--h:${Math.round((d.visitors / max) * 100)}%" title="${dayLabel.format(asDate(d.day))} · ${d.visitors} מבקרים · ${d.views} צפיות">
+        <span class="vchart__bar"></span>
+        ${days <= 7 ? html`<span class="vchart__val">${d.visitors}</span>` : ''}
+        <span class="vchart__x">${(series.length - 1 - i) % every === 0 ? (days <= 7 ? weekday.format(asDate(d.day)) : dayLabel.format(asDate(d.day))) : ''}</span>
+      </div>`)}
+    </div>
+    <p class="muted small">מבקר נספר פעם אחת ביום, גם אם צפה בכמה עמודים. העבירו את העכבר (או לחצו) על עמודה כדי לראות את המספר.</p>
+  </section>
+
+  <div class="stats-grid">
+    <section class="panel">
+      <h2>פניות ולחיצות</h2>
+      <ul class="kv">
+        <li><span>${icon('phone', { size: 18 })}לחיצות על חיוג</span><strong>${fmtNum(clicks.call)}</strong></li>
+        <li><span>${icon('whatsapp', { size: 18 })}לחיצות על WhatsApp</span><strong>${fmtNum(clicks.whatsapp)}</strong></li>
+        <li><span>${icon('pin', { size: 18 })}ניווט ב-Waze</span><strong>${fmtNum(clicks.waze)}</strong></li>
+        <li><span>${icon('inbox', { size: 18 })}טפסים שנשלחו מהאתר</span><strong>${fmtNum(total.leads)}</strong></li>
+      </ul>
+    </section>
+    <section class="panel">
+      <h2>מאיפה הגיעו</h2>
+      ${rows(top(total.refs), (k) => SOURCES[k] || k)}
+    </section>
+    <section class="panel">
+      <h2>הכלים הנצפים ביותר</h2>
+      ${rows(top(total.vehicles), (id) => (byId[id] ? html`<a href="/admin/vehicles/${id}">${vehicleTitle(byId[id])}</a>` : 'כלי שנמחק'))}
+    </section>
+    <section class="panel">
+      <h2>העמודים הנצפים ביותר</h2>
+      ${rows(top(Object.fromEntries(Object.entries(total.pages).filter(([p]) => !p.startsWith('/catalog/')))), pageName)}
+    </section>
+  </div>
+  <p class="muted small">הספירה נעשית באתר עצמו, בלי קוקיז ובלי לשמור כתובות IP. רובוטים (כמו הסורק של גוגל) וכניסות לממשק הניהול לא נספרים.${firstDay ? ` הספירה החלה ב-${dayLabel.format(asDate(firstDay))}.` : ''}</p>`;
+  return layout({ title: 'סטטיסטיקה', active: 'stats', body, csrf, newLeads });
+}
+
+module.exports = { statsPage, login, dashboard, vehiclesList, vehicleForm, leadsPage, testimonialsPage, settingsPage, LEAD_TYPES };

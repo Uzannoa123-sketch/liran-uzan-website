@@ -11,6 +11,7 @@ const { business, categories, categoryBySlug, categoryAliases, subtypeName, stat
 const pages = require('./views/pages');
 const sync = require('./lib/sync');
 const mailer = require('./lib/mailer');
+const stats = require('./lib/stats');
 const admin = require('./views/admin');
 
 const app = express();
@@ -53,6 +54,24 @@ app.use(express.json({ limit: '50kb' }));
 const staticOpts = { maxAge: '7d' };
 app.use(express.static(path.join(__dirname, 'public'), staticOpts));
 app.use('/uploads', express.static(UPLOAD_DIR, { maxAge: '30d', immutable: true }));
+
+// Visitor statistics: count public HTML pages that were served successfully.
+// Static files and uploads never get here; admin, API and bots are skipped.
+app.use((req, res, next) => {
+  if (req.method !== 'GET' || /^\/(admin|api|uploads|healthz)(\/|$)/.test(req.path)) return next();
+  res.on('finish', () => {
+    if (res.statusCode !== 200 || !/text\/html/.test(res.get('Content-Type') || '')) return;
+    stats.pageView({
+      path: req.path.replace(/\/+$/, '') || '/',
+      ip: req.ip,
+      ua: req.get('user-agent') || '',
+      referer: req.get('referer') || '',
+      ownHost: canonicalHost.replace(/^www\./, ''),
+      vehicleId: res.locals.statsVehicle,
+    });
+  });
+  next();
+});
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -181,6 +200,7 @@ app.get('/catalog/:slug', (req, res, next) => {
   const related = publicVehicles()
     .filter((r) => r.id !== v.id && r.category === v.category && r.status !== 'sold')
     .slice(0, 3);
+  res.locals.statsVehicle = v.id;
   send(res, pages.vehicle({ v, related }));
 });
 
@@ -226,8 +246,23 @@ app.post('/api/leads', (req, res) => {
   if (!vehicle) lead.vehicleId = '';
   const saved = store.addLead(lead);
   mailer.notifyLead(saved, vehicle);
+  stats.lead();
   console.log(`[lead] ${lead.type} from ${lead.name}`);
   return wantsJson ? res.json({ ok: true }) : res.redirect(303, '/thanks');
+});
+
+// Clicks on call / WhatsApp / Waze, sent by site.js with navigator.sendBeacon.
+const trackHits = new Map();
+app.post('/api/track', express.text({ type: '*/*', limit: '1kb' }), (req, res) => {
+  const kind = String((typeof req.body === 'object' && req.body && req.body.kind) || req.query.kind || '');
+  const now = Date.now();
+  const hits = (trackHits.get(req.ip) || []).filter((t) => now - t < 60 * 1000);
+  if (hits.length < 20) {
+    trackHits.set(req.ip, [...hits, now]);
+    stats.click(kind, req.get('user-agent') || '');
+  }
+  if (trackHits.size > 5000) trackHits.clear();
+  res.status(204).end();
 });
 
 app.get('/healthz', (req, res) => res.type('text').send('ok'));
@@ -292,6 +327,11 @@ adminRouter.post('/logout', auth.checkCsrf, (req, res) => {
 adminRouter.get('/', (req, res) =>
   send(res, admin.dashboard({ vehicles: store.vehicles(), leads: store.leads(), csrf: res.locals.csrf, flash: flashFrom(req) }))
 );
+
+adminRouter.get('/stats', (req, res) => {
+  const days = [7, 30, 90, 365].includes(Number(req.query.days)) ? Number(req.query.days) : 30;
+  send(res, admin.statsPage({ stats: stats.summary(days), vehicles: store.vehicles(), csrf: res.locals.csrf, newLeads: openLeads() }));
+});
 
 // Spreadsheet of the inventory. CSV with a UTF-8 BOM so Excel shows Hebrew
 // correctly; ?status=... exports just that tab, like the list.
